@@ -1,3 +1,4 @@
+
 name: Build Mido Recorder APK
 
 on:
@@ -21,7 +22,9 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Install Android SDK 36
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          yes | sdkmanager --licenses
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -29,14 +32,24 @@ jobs:
           gradle-version: '8.13'
 
       - name: Extract project
-        run: unzip -q MidoRecorder-mobile-build-fixed.zip
+        run: |
+          unzip -q MidoRecorder-mobile-build-v2.zip -d extracted
+          GRADLEW=$(find extracted -type f -name gradlew -print -quit)
+          if [ -z "$GRADLEW" ]; then
+            echo "ERROR: gradlew not found in ZIP"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$GRADLEW")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          chmod +x "$GRADLEW"
 
       - name: Build APK
-        working-directory: MidoRecorder
         run: gradle --no-daemon assembleDebug
+        working-directory: ${{ env.PROJECT_DIR }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Mido-Recorder-debug
-          path: MidoRecorder/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
